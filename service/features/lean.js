@@ -34,7 +34,10 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 
 const SETTINGS = 'luna://com.webos.settingsservice';
-const TESTED_BUILD = '10.3.1-3007';
+// Builds these services were tested switched off on. A firmware not listed
+// keeps them on (setLeanService refuses) instead of guessing.
+//   10.3.1-3007: C5/webOS 10.3.1   ·   11.2.0-3711: C3/webOS 11.2.0
+const TESTED_BUILDS = ['10.3.1-3007', '11.2.0-3711'];
 const LEAN_DIR = '/tmp/tv-tools-lean';
 const STUB = LEAN_DIR + '/stub';
 const LAUNCH_LOG = LEAN_DIR + '/launches.log';
@@ -86,7 +89,10 @@ function killRunning(path) {
 }
 
 function tested() {
-  try { return fs.readFileSync('/etc/starfish-release', 'utf8').includes(TESTED_BUILD); } catch (e) { return false; }
+  try {
+    const rel = fs.readFileSync('/etc/starfish-release', 'utf8');
+    return TESTED_BUILDS.some((b) => rel.includes(b));
+  } catch (e) { return false; }
 }
 
 async function serviceOff(svc) {
