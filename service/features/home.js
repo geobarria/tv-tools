@@ -18,9 +18,19 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const ASSETS = '/usr/palm/applications/com.webos.app.home/data/flutter_assets/assets';
+// Each file maps to the SHA-256 of every LG home-app version this was tested
+// on. A new firmware whose hash is not listed turns the feature off instead of
+// guessing. Known-good hashes:
+//   home.xml:    8f0bf1.. C5/webOS 10.3.1; 8f01ef.. C3/webOS 11.2.0-3711
+//   home_lg.xml: 532093.. same on both (file identical)
 const FILES = {
-  'home.xml': '8f0bf119efe54285c44e15ed9f608da9f38dd94178e73ec5441f22df3d5aa9d7',
-  'home_lg.xml': '53209385d657bbf305c186ae33d01b5a7b67cff0a839ef0da88f2dd3ecc90075',
+  'home.xml': [
+    '8f0bf119efe54285c44e15ed9f608da9f38dd94178e73ec5441f22df3d5aa9d7',
+    '8f01ef99d7ece824a14f22777e463076726fce971203dfc45ad2ff48ce257fae',
+  ],
+  'home_lg.xml': [
+    '53209385d657bbf305c186ae33d01b5a7b67cff0a839ef0da88f2dd3ecc90075',
+  ],
 };
 const STORE = '/var/lib/tv-tools/home';      // patched copies + .sha256, read at boot
 const DISABLED = STORE + '.disabled';          // boot.d/home.sh moves STORE here if Home fails to start
@@ -93,7 +103,7 @@ function applied() {
 
 function stockOk() {
   return Object.entries(FILES).every(([f, want]) => {
-    try { return sha256(fs.readFileSync(path.join(ASSETS, f))) === want; } catch (e) { return false; }
+    try { return want.includes(sha256(fs.readFileSync(path.join(ASSETS, f)))); } catch (e) { return false; }
   });
 }
 
@@ -132,10 +142,15 @@ async function apply(ctx, hidden) {
     throw new Error('The home screen did not restart with this layout, so the stock layout was restored.');
   }
 
-  // Only now is the layout known to work; record the stock hashes for boot.
+  // Only now is the layout known to work; record the stock hash this TV
+  // actually has (one of the accepted versions) so boot.d/home.sh re-verifies
+  // against the real file, not against a list.
   if (hidden.length) {
     for (const f of Object.keys(FILES)) {
-      if (fs.existsSync(path.join(STORE, f))) fs.writeFileSync(path.join(STORE, f + '.sha256'), FILES[f] + '\n');
+      if (fs.existsSync(path.join(STORE, f))) {
+        const stockHash = sha256(fs.readFileSync(path.join(ASSETS, f)));
+        fs.writeFileSync(path.join(STORE, f + '.sha256'), stockHash + '\n');
+      }
     }
   }
 }
